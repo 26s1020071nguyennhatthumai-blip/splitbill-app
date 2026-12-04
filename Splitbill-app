@@ -1,0 +1,384 @@
+import { useState, type ChangeEvent } from 'react';
+import { Minus, Plus, RotateCcw } from 'lucide-react';
+
+type Currency = 'VND' | 'USD';
+
+const TIP_PRESETS = [0, 5, 10, 15] as const;
+
+function formatCurrency(amount: number, currency: Currency): string {
+  const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
+
+  if (currency === 'VND') {
+    const formatted = new Intl.NumberFormat('en-US', {
+      maximumFractionDigits: 0,
+    }).format(Math.round(safeAmount));
+    return `${formatted} ₫`;
+  }
+
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(safeAmount);
+}
+
+export default function App() {
+  const [currency, setCurrency] = useState<Currency>('VND');
+  const [billInput, setBillInput] = useState<string>('');
+  const [selectedPreset, setSelectedPreset] = useState<number | null>(0);
+  const [customTipInput, setCustomTipInput] = useState<string>('');
+  const [peopleInput, setPeopleInput] = useState<string>('1');
+
+  const numericBill = (() => {
+    const parsed = parseFloat(billInput);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  })();
+
+  const activeTipPercent = (() => {
+    if (selectedPreset !== null) {
+      return selectedPreset;
+    }
+    const parsed = parseFloat(customTipInput);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  })();
+
+  const numericPeople = (() => {
+    const parsed = parseInt(peopleInput, 10);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+  })();
+
+  const tipAmount = numericBill * (activeTipPercent / 100);
+  const totalBill = numericBill + tipAmount;
+  const amountPerPerson = totalBill / numericPeople;
+
+  const handleBillChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    if (val === '') {
+      setBillInput('');
+      return;
+    }
+    const parsed = parseFloat(val);
+    if (!Number.isNaN(parsed) && parsed < 0) {
+      return;
+    }
+    setBillInput(val);
+  };
+
+  const handlePresetClick = (preset: number) => {
+    setSelectedPreset(preset);
+    setCustomTipInput('');
+  };
+
+  const handleCustomTipChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    if (val === '') {
+      setCustomTipInput('');
+      setSelectedPreset(null);
+      return;
+    }
+    const parsed = parseFloat(val);
+    if (!Number.isNaN(parsed) && parsed < 0) {
+      return;
+    }
+    setSelectedPreset(null);
+    setCustomTipInput(val);
+  };
+
+  const handleCustomTipFocus = () => {
+    if (selectedPreset !== null && customTipInput === '') {
+      setSelectedPreset(null);
+    }
+  };
+
+  const handlePeopleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    if (val === '') {
+      setPeopleInput('');
+      return;
+    }
+    const sanitized = val.replace(/[^0-9]/g, '');
+    setPeopleInput(sanitized);
+  };
+
+  const handlePeopleBlur = () => {
+    const parsed = parseInt(peopleInput, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      setPeopleInput('1');
+    } else {
+      setPeopleInput(String(parsed));
+    }
+  };
+
+  const decrementPeople = () => {
+    const next = Math.max(1, numericPeople - 1);
+    setPeopleInput(String(next));
+  };
+
+  const incrementPeople = () => {
+    setPeopleInput(String(numericPeople + 1));
+  };
+
+  const handleReset = () => {
+    setCurrency('VND');
+    setBillInput('');
+    setSelectedPreset(0);
+    setCustomTipInput('');
+    setPeopleInput('1');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F3F6F4] text-slate-900 flex flex-col justify-center px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <main className="w-full max-w-5xl mx-auto">
+        <header className="mb-8 text-center">
+          <h1
+            className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mx-auto max-w-3xl"
+            style={{ textWrap: 'balance' }}
+          >
+            SplitBill — Bill Splitter &amp; Tip Calculator (Ứng dụng Chia Tiền Hóa Đơn &amp; Tính Tip)
+          </h1>
+        </header>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+          {/* Left Column: Input Form */}
+          <section
+            aria-label="Bill Input Form (Biểu mẫu nhập hóa đơn)"
+            className="bg-white border border-slate-200/90 rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col justify-between gap-6"
+          >
+            <div className="space-y-6">
+              {/* Currency Toggle */}
+              <div>
+                <span className="block text-sm font-semibold text-slate-700 mb-2.5">
+                  Currency (Tiền tệ)
+                </span>
+                <div
+                  role="group"
+                  aria-label="Currency (Tiền tệ)"
+                  className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setCurrency('VND')}
+                    aria-pressed={currency === 'VND'}
+                    className={`min-h-[42px] px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
+                      currency === 'VND'
+                        ? 'bg-[#064E3B] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                    }`}
+                  >
+                    VND (₫)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrency('USD')}
+                    aria-pressed={currency === 'USD'}
+                    className={`min-h-[42px] px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
+                      currency === 'USD'
+                        ? 'bg-[#064E3B] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                    }`}
+                  >
+                    USD ($)
+                  </button>
+                </div>
+              </div>
+
+              {/* Total Bill Amount */}
+              <div>
+                <label
+                  htmlFor="bill-amount"
+                  className="block text-sm font-semibold text-slate-700 mb-2"
+                >
+                  Total Bill Amount (Tổng tiền hóa đơn)
+                </label>
+                <div className="relative flex items-center">
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-4 font-mono text-lg font-semibold text-slate-400 select-none pointer-events-none"
+                  >
+                    {currency === 'VND' ? '₫' : '$'}
+                  </span>
+                  <input
+                    id="bill-amount"
+                    type="number"
+                    min="0"
+                    step="any"
+                    inputMode={currency === 'VND' ? 'numeric' : 'decimal'}
+                    placeholder="0"
+                    value={billInput}
+                    onChange={handleBillChange}
+                    className="w-full min-h-[52px] pl-10 pr-4 py-3 bg-slate-50/70 border border-slate-200 rounded-xl font-mono tabular-nums text-xl font-semibold text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/20 focus:border-[#064E3B]"
+                  />
+                </div>
+              </div>
+
+              {/* Tip / Service Charge */}
+              <div>
+                <label
+                  htmlFor="custom-tip"
+                  className="block text-sm font-semibold text-slate-700 mb-2.5"
+                >
+                  Tip / Service Charge (Tiền tip / Phí phục vụ)
+                </label>
+                <div className="grid grid-cols-4 gap-2.5 mb-3">
+                  {TIP_PRESETS.map((preset) => {
+                    const isActive = selectedPreset === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => handlePresetClick(preset)}
+                        aria-pressed={isActive}
+                        className={`min-h-[44px] px-3 py-2 rounded-xl font-mono tabular-nums text-sm font-semibold border transition-all duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
+                          isActive
+                            ? 'bg-[#064E3B] border-[#064E3B] text-white shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {preset}%
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="relative flex items-center">
+                  <input
+                    id="custom-tip"
+                    type="number"
+                    min="0"
+                    step="any"
+                    inputMode="decimal"
+                    placeholder="Custom % (Tùy chỉnh)"
+                    aria-label="Custom % (Tùy chỉnh)"
+                    value={customTipInput}
+                    onChange={handleCustomTipChange}
+                    onFocus={handleCustomTipFocus}
+                    className={`w-full min-h-[46px] pl-4 pr-10 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 focus:border-[#064E3B] ${
+                      selectedPreset === null
+                        ? 'bg-white border-2 border-[#064E3B] text-slate-900 font-mono tabular-nums'
+                        : 'bg-slate-50/70 border border-slate-200 text-slate-900'
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-4 font-mono text-sm font-semibold text-slate-400 select-none pointer-events-none"
+                  >
+                    %
+                  </span>
+                </div>
+              </div>
+
+              {/* Number of People */}
+              <div>
+                <label
+                  htmlFor="people-count"
+                  className="block text-sm font-semibold text-slate-700 mb-2"
+                >
+                  Number of People (Số người chia)
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={decrementPeople}
+                    disabled={numericPeople <= 1}
+                    aria-label="Decrease number of people (Giảm số người)"
+                    className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors duration-150 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+                  >
+                    <Minus className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <input
+                    id="people-count"
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="1"
+                    value={peopleInput}
+                    onChange={handlePeopleChange}
+                    onBlur={handlePeopleBlur}
+                    className="w-full min-h-[48px] px-4 py-2.5 text-center bg-slate-50/70 border border-slate-200 rounded-xl font-mono tabular-nums text-lg font-semibold text-slate-900 transition-colors duration-150 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/20 focus:border-[#064E3B]"
+                  />
+                  <button
+                    type="button"
+                    onClick={incrementPeople}
+                    aria-label="Increase number of people (Tăng số người)"
+                    className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors duration-150 hover:bg-slate-50 hover:border-slate-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Reset Button */}
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="w-full min-h-[46px] px-4 py-2.5 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-sm font-semibold transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 hover:border-slate-300 active:scale-[0.99] whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Reset (Làm mới)</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Right Column: Always-Visible Result Summary Card */}
+          <section
+            aria-label="Result Summary (Tóm tắt kết quả)"
+            aria-live="polite"
+            className="bg-[#064E3B] text-white rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col justify-between gap-8"
+          >
+            <div>
+              <h2 className="text-base font-semibold text-emerald-100/90 tracking-tight pb-5 border-b border-emerald-200/15">
+                Result Summary (Tóm tắt kết quả)
+              </h2>
+
+              <div className="mt-6 space-y-6">
+                {/* Row 1: Tip Amount */}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span className="text-sm sm:text-base font-medium text-emerald-100/85">
+                    Tip Amount (Tiền tip)
+                  </span>
+                  <span
+                    data-testid="tip-amount"
+                    className="font-mono tabular-nums text-xl sm:text-2xl font-semibold text-emerald-100 break-all text-right"
+                  >
+                    {formatCurrency(tipAmount, currency)}
+                  </span>
+                </div>
+
+                {/* Row 2: Total Bill */}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span className="text-sm sm:text-base font-medium text-emerald-100/85">
+                    Total Bill (Tổng cộng)
+                  </span>
+                  <span
+                    data-testid="total-bill"
+                    className="font-mono tabular-nums text-xl sm:text-2xl font-semibold text-white break-all text-right"
+                  >
+                    {formatCurrency(totalBill, currency)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Row 3: Amount Per Person (Prominent Hero Row) */}
+            <div className="pt-6 border-t border-emerald-200/20">
+              <div className="flex flex-col gap-2">
+                <span className="text-sm sm:text-base font-semibold text-emerald-200">
+                  Amount Per Person (Mỗi người trả)
+                </span>
+                <span
+                  data-testid="amount-per-person"
+                  className="font-mono tabular-nums text-3xl sm:text-4xl lg:text-[2.625rem] leading-tight font-bold tracking-tight text-emerald-300 break-all"
+                >
+                  {formatCurrency(amountPerPerson, currency)}
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
